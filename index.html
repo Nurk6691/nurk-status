@@ -64,7 +64,7 @@ var parts=raw.split(':'),topic=parts[0],key=parts[1]||'';
 function ago(sec){sec=Math.max(0,Math.round(sec));if(sec<90){return sec+' с назад';}var m=Math.round(sec/60);if(m<90){return m+' мин назад';}return Math.round(m/60)+' ч назад';}
 function hm(ts){var d=new Date(ts*1000);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function poll(){
-fetch('https://ntfy.sh/'+encodeURIComponent(topic)+'/json?poll=1&since=12h',{cache:'no-store'}).then(function(r){return r.text();}).then(function(txt){
+fetch('https://ntfy.sh/'+encodeURIComponent(topic)+'/json?poll=1&since=12h',{cache:'no-store'}).then(function(r){if(!r.ok){throw new Error('http');}return r.text();}).then(function(txt){
 var ev=[];txt.split('\n').forEach(function(l){if(!l){return;}try{var e=JSON.parse(l);if(e.event==='message'){var d=JSON.parse(e.message);d.time=e.time;ev.push(d);}}catch(x){}});
 if(!ev.length){$('card').className='card';$('t1').textContent='Нет данных';$('t2').textContent='Телевизор давно не выходил на связь';return;}
 var last=ev[ev.length-1],age=Date.now()/1000-last.time;
@@ -78,9 +78,9 @@ $('lnk').innerHTML='';
 if(on&&last.ip&&key){var a=document.createElement('a');a.href=last.ip+'/r?k='+key;a.textContent='Пульт по домашней сети';$('lnk').appendChild(a);}
 var h=$('hist');h.innerHTML='';
 var prev='';ev.slice().reverse().forEach(function(d){var s=(d.s==='on'?'вкл':'выкл')+(d.s==='on'&&d.app?': '+d.app:'');if(s!==prev&&h.children.length<10){var li=document.createElement('li');li.textContent=hm(d.time)+'  '+s;h.appendChild(li);}prev=s;});
-}).catch(function(){$('t1').textContent='Нет связи';$('t2').textContent='Проверь интернет на телефоне';});
+}).catch(function(e){if(e&&e.message==='http'){return;}$('t1').textContent='Нет связи';$('t2').textContent='Проверь интернет на телефоне';});
 }
-poll();setInterval(poll,20000);
+poll();setInterval(function(){if(!document.hidden){poll();}},60000);
 
 if(key&&window.crypto&&crypto.subtle){
 $('rem').style.display='block';
@@ -90,23 +90,31 @@ function msg(t){$('msg').textContent=t||'';}
 var cmdTopic='',respTopic='';
 crypto.subtle.digest('SHA-256',enc.encode('c:'+key)).then(function(d){cmdTopic='nc'+hex(d).slice(0,28);return crypto.subtle.digest('SHA-256',enc.encode('r:'+key));}).then(function(d){respTopic='nr'+hex(d).slice(0,28);start();});
 function sign(m){return crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']).then(function(k){return crypto.subtle.sign('HMAC',k,enc.encode(m));}).then(hex);}
-function send(c,a){
+function post(body,tries){
+return fetch('https://ntfy.sh/'+cmdTopic,{method:'POST',body:body}).then(function(r){
+if(r.status===429&&tries>0){msg('Много запросов, повторяю…');return new Promise(function(ok){setTimeout(ok,3500);}).then(function(){return post(body,tries-1);});}
+if(!r.ok){msg('Не отправилось ('+r.status+')');}else{msg('');}
+}).catch(function(){msg('Нет интернета');});
+}
+function send(c,a,r){
 a=a||'';
 var i=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4),t=Math.floor(Date.now()/1000);
 return sign(i+'|'+c+'|'+a+'|'+t).then(function(s){
-return fetch('https://ntfy.sh/'+cmdTopic,{method:'POST',body:JSON.stringify({i:i,c:c,a:a,t:t,s:s})});
-}).then(function(r){if(!r.ok){msg('Не отправилось ('+r.status+')');}else{msg('');}}).catch(function(){msg('Нет интернета');});
+var o={i:i,c:c,a:a,t:t,s:s};
+if(r&&$('auto').checked){o.r=1;}
+return post(JSON.stringify(o),2);
+});
 }
-var shotTimer=null;
-function later(){if(!$('auto').checked){return;}clearTimeout(shotTimer);shotTimer=setTimeout(function(){send('shot');},1600);}
-function bind(id,cmd,arg,refresh){$(id).onclick=function(){send(cmd,arg);if(refresh){later();}};}
+var waitT=0;
+function waiting(){$('note').textContent='Жду снимок…';clearTimeout(waitT);waitT=setTimeout(function(){if($('note').textContent==='Жду снимок…'){$('note').textContent='Снимок задерживается (ТВ далеко или упёрлись в лимит запросов)';}},12000);}
+function bind(id,cmd,arg,refresh){$(id).onclick=function(){send(cmd,arg,refresh);if(refresh&&$('auto').checked){waiting();}};}
 ['up','down','left','right','ok','back','home'].forEach(function(k){bind(k,'key',k,true);});
 ['volup','voldown','mute','playpause','next','prev'].forEach(function(k){bind(k,'key',k,false);});
-$('rf').onclick=function(){send('shot');};
+$('rf').onclick=function(){send('shot');waiting();};
 $('aps').onclick=function(){send('apps');};
 function showApps(list){
 var box=$('apps');box.innerHTML='';
-list.forEach(function(a){var b=document.createElement('button');b.textContent=a.n;b.onclick=function(){send('launch',a.p);later();};box.appendChild(b);});
+list.forEach(function(a){var b=document.createElement('button');b.textContent=a.n;b.onclick=function(){send('launch',a.p,true);if($('auto').checked){waiting();}};box.appendChild(b);});
 }
 try{var cached=JSON.parse(localStorage.getItem('tvapps')||'[]');if(cached.length){showApps(cached);}}catch(x){}
 function start(){
@@ -115,7 +123,7 @@ es.onmessage=function(e){
 var d;try{d=JSON.parse(e.data);}catch(x){return;}
 if(d.event!=='message'){return;}
 if(d.attachment&&d.attachment.url){
-$('shot').src=d.attachment.url;
+$('shot').src=d.attachment.url;clearTimeout(waitT);
 $('note').textContent=d.message==='black'?'Экран чёрный (защищённое видео или экран выключен)':'';
 }else if(d.message&&d.message.charAt(0)==='{'){
 try{var m=JSON.parse(d.message);
@@ -124,7 +132,7 @@ else if(m.type==='noshot'){$('note').textContent='Не удалось получ
 }catch(x){}
 }
 };
-send('shot');
+send('shot');waiting();
 }
 }else{
 $('rem').style.display='none';
