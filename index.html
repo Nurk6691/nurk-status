@@ -28,6 +28,7 @@ label{display:block;margin-top:10px;color:#9fb0c6;font-size:14px}
 #apps button{width:auto;height:40px;padding:0 12px;font-size:14px;border-radius:20px}
 ul{list-style:none;padding:0;margin:14px 0 0;color:#9fb0c6;font-size:13px}
 li{padding:5px 2px;border-bottom:1px solid #1d2738}
+textarea{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid #33425c;background:#18202e;color:#fff;font-family:inherit;resize:vertical;margin-top:6px}
 a{color:#6aa0ff}
 </style></head><body>
 <div id="cfg" style="display:none" class="card">
@@ -49,6 +50,9 @@ a{color:#6aa0ff}
 <div class="g2"><button id="back">Назад</button><button id="home">Домой</button></div>
 <div class="g3"><button id="voldown">Гр. −</button><button id="mute">Звук</button><button id="volup">Гр. +</button>
 <button id="prev">⏮</button><button id="playpause">⏯</button><button id="next">⏭</button></div>
+<label for="nt" style="margin-top:14px">Сообщение на ТВ (появится на экране)</label>
+<textarea id="nt" maxlength="600" rows="3" placeholder="Текст сообщения"></textarea>
+<div class="g2"><button id="nsend" class="ok">Отправить на ТВ</button><button id="nclr">Очистить заметку</button></div>
 <div id="msg"></div><div id="apps"></div>
 </div>
 <ul id="hist"></ul>
@@ -112,6 +116,9 @@ function bind(id,cmd,arg,refresh){$(id).onclick=function(){send(cmd,arg,refresh)
 ['volup','voldown','mute','playpause','next','prev'].forEach(function(k){bind(k,'key',k,false);});
 $('rf').onclick=function(){send('shot');waiting();};
 $('aps').onclick=function(){send('apps');};
+function sent(){setTimeout(function(){if(!$('msg').textContent){msg('Отправлено ✓');setTimeout(function(){if($('msg').textContent==='Отправлено ✓'){msg('');}},3000);}},400);}
+$('nsend').onclick=function(){var v=$('nt').value.trim();if(!v){return;}send('note',v).then(sent);$('nt').value='';};
+$('nclr').onclick=function(){send('note','').then(sent);};
 function showApps(list){
 var box=$('apps');box.innerHTML='';
 list.forEach(function(a){var b=document.createElement('button');b.textContent=a.n;b.onclick=function(){send('launch',a.p,true);if($('auto').checked){waiting();}};box.appendChild(b);});
