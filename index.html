@@ -1,31 +1,56 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Телевизор</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0 auto;padding:20px;max-width:520px;background:#0b0f17;color:#e8eef5;font:16px sans-serif}
-.card{background:#141b28;border-radius:18px;padding:22px;text-align:center}
-.dot{display:inline-block;width:16px;height:16px;border-radius:50%;background:#e55;margin-right:10px;vertical-align:middle}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;padding:14px;max-width:520px;background:#0b0f17;color:#e8eef5;font:16px sans-serif}
+.card{background:#141b28;border-radius:18px;padding:18px;text-align:center}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#e55;margin-right:10px;vertical-align:middle}
 .on .dot{background:#3ddc84;box-shadow:0 0 12px #3ddc84}
-h1{margin:0;font-size:26px}
-.sub{margin-top:10px;color:#9fb0c6;font-size:16px}
-.small{color:#6f7f95;font-size:13px;margin-top:14px}
-a.btn{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;background:#3d7bff;color:#fff;text-decoration:none}
-ul{list-style:none;padding:0;margin:20px 0 0;color:#9fb0c6;font-size:14px}
-li{padding:6px 2px;border-bottom:1px solid #1d2738}
+h1{margin:0;font-size:24px}
+.sub{margin-top:8px;color:#9fb0c6;font-size:15px}
+.small{color:#6f7f95;font-size:13px;margin-top:10px}
 input{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid #33425c;background:#18202e;color:#fff}
-button{margin-top:10px;padding:12px 20px;border:0;border-radius:10px;background:#3d7bff;color:#fff;font-size:16px}
+button{border:0;border-radius:14px;background:#1e2738;color:#fff;font-size:17px;padding:0;height:56px;width:100%}
+button:active{background:#3d7bff}
+#save{margin-top:10px;background:#3d7bff;height:46px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ok{background:#3d7bff}
+.sp{visibility:hidden}
+#shotw{margin-top:12px;background:#000;border-radius:12px;overflow:hidden;min-height:60px;position:relative}
+#shot{width:100%;display:block}
+#note{position:absolute;left:0;right:0;top:0;padding:8px;font-size:13px;color:#9fb0c6;text-align:center}
+#msg{min-height:20px;margin-top:8px;font-size:13px;color:#f0b;text-align:center}
+label{display:block;margin-top:10px;color:#9fb0c6;font-size:14px}
+#apps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#apps button{width:auto;height:40px;padding:0 12px;font-size:14px;border-radius:20px}
+ul{list-style:none;padding:0;margin:14px 0 0;color:#9fb0c6;font-size:13px}
+li{padding:5px 2px;border-bottom:1px solid #1d2738}
+a{color:#6aa0ff}
 </style></head><body>
 <div id="cfg" style="display:none" class="card">
-<p>Вставь код статуса телевизора</p>
+<p>Вставь код телевизора</p>
 <input id="code" placeholder="код">
 <button id="save">Сохранить</button>
 </div>
 <div id="main" style="display:none">
 <div class="card" id="card"><h1><span class="dot"></span><span id="t1">Загрузка...</span></h1>
 <div class="sub" id="t2"></div><div class="sub" id="t3"></div>
-<div id="lnk"></div><div class="small" id="t4"></div></div>
+<div class="small" id="t4"></div><div id="lnk" class="small"></div></div>
+<div id="rem" style="display:none">
+<div id="shotw"><img id="shot" alt=""><div id="note">Нажми «Обновить экран»</div></div>
+<div class="g2"><button id="rf">Обновить экран</button><button id="aps">Список приложений</button></div>
+<label><input type="checkbox" id="auto" checked style="width:auto"> обновлять экран после нажатий</label>
+<div class="g3"><button class="sp"></button><button id="up">▲</button><button class="sp"></button>
+<button id="left">◀</button><button id="ok" class="ok">OK</button><button id="right">▶</button>
+<button class="sp"></button><button id="down">▼</button><button class="sp"></button></div>
+<div class="g2"><button id="back">Назад</button><button id="home">Домой</button></div>
+<div class="g3"><button id="voldown">Гр. −</button><button id="mute">Звук</button><button id="volup">Гр. +</button>
+<button id="prev">⏮</button><button id="playpause">⏯</button><button id="next">⏭</button></div>
+<div id="msg"></div><div id="apps"></div>
+</div>
 <ul id="hist"></ul>
 </div>
 <script>
@@ -50,11 +75,59 @@ $('t2').textContent=on?(last.app||''):'';
 $('t3').textContent=on?(last.track||''):'';
 $('t4').textContent=(on?'Данные обновлены ':'Последний раз на связи ')+ago(age);
 $('lnk').innerHTML='';
-if(on&&last.ip&&key){var a=document.createElement('a');a.className='btn';a.href=last.ip+'/r?k='+key;a.textContent='Открыть пульт (дома, в Wi-Fi)';$('lnk').appendChild(a);}
+if(on&&last.ip&&key){var a=document.createElement('a');a.href=last.ip+'/r?k='+key;a.textContent='Пульт по домашней сети';$('lnk').appendChild(a);}
 var h=$('hist');h.innerHTML='';
 var prev='';ev.slice().reverse().forEach(function(d){var s=(d.s==='on'?'вкл':'выкл')+(d.s==='on'&&d.app?': '+d.app:'');if(s!==prev&&h.children.length<10){var li=document.createElement('li');li.textContent=hm(d.time)+'  '+s;h.appendChild(li);}prev=s;});
 }).catch(function(){$('t1').textContent='Нет связи';$('t2').textContent='Проверь интернет на телефоне';});
 }
 poll();setInterval(poll,20000);
+
+if(key&&window.crypto&&crypto.subtle){
+$('rem').style.display='block';
+var enc=new TextEncoder();
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
+function msg(t){$('msg').textContent=t||'';}
+var cmdTopic='',respTopic='';
+crypto.subtle.digest('SHA-256',enc.encode('c:'+key)).then(function(d){cmdTopic='nc'+hex(d).slice(0,28);return crypto.subtle.digest('SHA-256',enc.encode('r:'+key));}).then(function(d){respTopic='nr'+hex(d).slice(0,28);start();});
+function sign(m){return crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']).then(function(k){return crypto.subtle.sign('HMAC',k,enc.encode(m));}).then(hex);}
+function send(c,a){
+a=a||'';
+var i=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4),t=Math.floor(Date.now()/1000);
+return sign(i+'|'+c+'|'+a+'|'+t).then(function(s){
+return fetch('https://ntfy.sh/'+cmdTopic,{method:'POST',body:JSON.stringify({i:i,c:c,a:a,t:t,s:s})});
+}).then(function(r){if(!r.ok){msg('Не отправилось ('+r.status+')');}else{msg('');}}).catch(function(){msg('Нет интернета');});
+}
+var shotTimer=null;
+function later(){if(!$('auto').checked){return;}clearTimeout(shotTimer);shotTimer=setTimeout(function(){send('shot');},1600);}
+function bind(id,cmd,arg,refresh){$(id).onclick=function(){send(cmd,arg);if(refresh){later();}};}
+['up','down','left','right','ok','back','home'].forEach(function(k){bind(k,'key',k,true);});
+['volup','voldown','mute','playpause','next','prev'].forEach(function(k){bind(k,'key',k,false);});
+$('rf').onclick=function(){send('shot');};
+$('aps').onclick=function(){send('apps');};
+function showApps(list){
+var box=$('apps');box.innerHTML='';
+list.forEach(function(a){var b=document.createElement('button');b.textContent=a.n;b.onclick=function(){send('launch',a.p);later();};box.appendChild(b);});
+}
+try{var cached=JSON.parse(localStorage.getItem('tvapps')||'[]');if(cached.length){showApps(cached);}}catch(x){}
+function start(){
+var es=new EventSource('https://ntfy.sh/'+respTopic+'/sse?since=10m');
+es.onmessage=function(e){
+var d;try{d=JSON.parse(e.data);}catch(x){return;}
+if(d.event!=='message'){return;}
+if(d.attachment&&d.attachment.url){
+$('shot').src=d.attachment.url;
+$('note').textContent=d.message==='black'?'Экран чёрный (защищённое видео или экран выключен)':'';
+}else if(d.message&&d.message.charAt(0)==='{'){
+try{var m=JSON.parse(d.message);
+if(m.type==='apps'){localStorage.setItem('tvapps',JSON.stringify(m.apps));showApps(m.apps);}
+else if(m.type==='noshot'){$('note').textContent='Не удалось получить экран (помощник на ТВ не запущен)';}
+}catch(x){}
+}
+};
+send('shot');
+}
+}else{
+$('rem').style.display='none';
+}
 }
 </script></body></html>
