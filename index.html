@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Телевизор</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:20px;max-width:520px;background:#0b0f17;color:#e8eef5;font:16px sans-serif}
+.card{background:#141b28;border-radius:18px;padding:22px;text-align:center}
+.dot{display:inline-block;width:16px;height:16px;border-radius:50%;background:#e55;margin-right:10px;vertical-align:middle}
+.on .dot{background:#3ddc84;box-shadow:0 0 12px #3ddc84}
+h1{margin:0;font-size:26px}
+.sub{margin-top:10px;color:#9fb0c6;font-size:16px}
+.small{color:#6f7f95;font-size:13px;margin-top:14px}
+a.btn{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;background:#3d7bff;color:#fff;text-decoration:none}
+ul{list-style:none;padding:0;margin:20px 0 0;color:#9fb0c6;font-size:14px}
+li{padding:6px 2px;border-bottom:1px solid #1d2738}
+input{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid #33425c;background:#18202e;color:#fff}
+button{margin-top:10px;padding:12px 20px;border:0;border-radius:10px;background:#3d7bff;color:#fff;font-size:16px}
+</style></head><body>
+<div id="cfg" style="display:none" class="card">
+<p>Вставь код статуса телевизора</p>
+<input id="code" placeholder="код">
+<button id="save">Сохранить</button>
+</div>
+<div id="main" style="display:none">
+<div class="card" id="card"><h1><span class="dot"></span><span id="t1">Загрузка...</span></h1>
+<div class="sub" id="t2"></div><div class="sub" id="t3"></div>
+<div id="lnk"></div><div class="small" id="t4"></div></div>
+<ul id="hist"></ul>
+</div>
+<script>
+function $(i){return document.getElementById(i);}
+var raw=(location.hash||'').replace('#','')||localStorage.getItem('tvcode')||'';
+if(!raw){$('cfg').style.display='block';$('save').onclick=function(){var v=$('code').value.trim();if(v){localStorage.setItem('tvcode',v);location.hash=v;location.reload();}};}
+else{
+localStorage.setItem('tvcode',raw);
+$('main').style.display='block';
+var parts=raw.split(':'),topic=parts[0],key=parts[1]||'';
+function ago(sec){sec=Math.max(0,Math.round(sec));if(sec<90){return sec+' с назад';}var m=Math.round(sec/60);if(m<90){return m+' мин назад';}return Math.round(m/60)+' ч назад';}
+function hm(ts){var d=new Date(ts*1000);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function poll(){
+fetch('https://ntfy.sh/'+encodeURIComponent(topic)+'/json?poll=1&since=12h',{cache:'no-store'}).then(function(r){return r.text();}).then(function(txt){
+var ev=[];txt.split('\n').forEach(function(l){if(!l){return;}try{var e=JSON.parse(l);if(e.event==='message'){var d=JSON.parse(e.message);d.time=e.time;ev.push(d);}}catch(x){}});
+if(!ev.length){$('card').className='card';$('t1').textContent='Нет данных';$('t2').textContent='Телевизор давно не выходил на связь';return;}
+var last=ev[ev.length-1],age=Date.now()/1000-last.time;
+var on=last.s==='on'&&age<1200;
+$('card').className='card'+(on?' on':'');
+$('t1').textContent=on?'Телевизор включён':'Телевизор выключен';
+$('t2').textContent=on?(last.app||''):'';
+$('t3').textContent=on?(last.track||''):'';
+$('t4').textContent=(on?'Данные обновлены ':'Последний раз на связи ')+ago(age);
+$('lnk').innerHTML='';
+if(on&&last.ip&&key){var a=document.createElement('a');a.className='btn';a.href=last.ip+'/r?k='+key;a.textContent='Открыть пульт (дома, в Wi-Fi)';$('lnk').appendChild(a);}
+var h=$('hist');h.innerHTML='';
+var prev='';ev.slice().reverse().forEach(function(d){var s=(d.s==='on'?'вкл':'выкл')+(d.s==='on'&&d.app?': '+d.app:'');if(s!==prev&&h.children.length<10){var li=document.createElement('li');li.textContent=hm(d.time)+'  '+s;h.appendChild(li);}prev=s;});
+}).catch(function(){$('t1').textContent='Нет связи';$('t2').textContent='Проверь интернет на телефоне';});
+}
+poll();setInterval(poll,20000);
+}
+</script></body></html>
